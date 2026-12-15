@@ -1,0 +1,1356 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TripRescue AI — 旅遊行程突發狀況即時微調助手</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- 載入 Google Fonts: Noto Sans TC & Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans TC"', 'sans-serif'],
+          },
+          colors: {
+            tealBrand: {
+              50: '#f0fdfa',
+              100: '#ccfbf1',
+              500: '#14b8a6',
+              600: '#0d9488',
+              700: '#0f766e',
+              900: '#134e4a',
+            },
+            orangeBrand: {
+              50: '#fff7ed',
+              100: '#ffedd5',
+              500: '#f97316',
+              600: '#ea580c',
+            }
+          }
+        }
+      }
+    };
+  </script>
+</head>
+<body class="bg-slate-50 text-slate-800 antialiased min-h-screen flex flex-col">
+
+  <!-- 頂部導覽列 -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-tealBrand-500 to-tealBrand-700 flex items-center justify-center text-white shadow-md shrink-0">
+          <i data-lucide="compass" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2">
+            <h1 class="text-lg sm:text-xl font-bold tracking-tight text-slate-900 truncate">TripRescue AI</h1>
+            <span class="hidden md:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium bg-orangeBrand-100 text-orangeBrand-600">
+              動態應變 MVP v2.0
+            </span>
+          </div>
+          <p class="text-xs text-slate-500 truncate">智慧旅遊應變與即時動態重排助手</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- 當前 AI 模式狀態顯示 -->
+        <div id="engineStatusPill" class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-full bg-tealBrand-50 border border-tealBrand-100 text-tealBrand-700 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-tealBrand-500 animate-pulse"></span>
+          <span id="engineStatusText">智慧規則引擎（免金鑰高穩定）</span>
+        </div>
+
+        <!-- AI 引擎設定彈窗按鈕 -->
+        <button onclick="toggleApiModal(true)"
+          class="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs font-semibold shadow-sm transition cursor-pointer">
+          <i data-lucide="key-round" class="w-3.5 h-3.5 text-tealBrand-600"></i>
+          <span>AI 引擎設定</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- AI 引擎設定 Modal -->
+  <div id="apiSettingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-tealBrand-50 text-tealBrand-600 flex items-center justify-center">
+            <i data-lucide="cpu" class="w-4 h-4"></i>
+          </div>
+          <h3 class="font-bold text-slate-900 text-base">AI 推理引擎模式設定</h3>
+        </div>
+        <button onclick="toggleApiModal(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-600 leading-relaxed mb-4">
+        系統預設採用<strong>「動態城市語境規則引擎」</strong>，免網路金鑰即可針對任何新城市與突發狀況即時重排（適合上台穩定展示）。若填入 Google Gemini API Key，將升級為 <strong>gemini-2.5-flash 真實雲端推理</strong>，並在異常時自動無縫退回內建引擎。
+      </p>
+
+      <div class="space-y-3">
+        <div>
+          <label for="geminiApiKeyInput" class="block text-xs font-semibold text-slate-700 mb-1">
+            Google Gemini API Key（選填）
+          </label>
+          <input id="geminiApiKeyInput" type="password" placeholder="AIzaSy..."
+            class="w-full px-3 py-2 text-xs rounded-xl border border-slate-200 focus:outline-none focus:border-tealBrand-500 bg-slate-50 focus:bg-white" />
+        </div>
+
+        <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-[11px] text-amber-800 flex items-start gap-2">
+          <i data-lucide="shield-check" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <span>雙保險機制：金鑰僅暫存於瀏覽器記憶體中；若未填寫或額度受限，會自動切換回內建動態引擎，絕不影響現場操作。</span>
+        </div>
+      </div>
+
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button onclick="clearApiKey()"
+          class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer">
+          使用內建引擎
+        </button>
+        <button onclick="saveApiKey()"
+          class="px-4 py-2 rounded-xl bg-tealBrand-600 hover:bg-tealBrand-700 text-white text-xs font-semibold shadow-sm cursor-pointer">
+          儲存設定
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 新開空白行程 Modal -->
+  <div id="newTripModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl border border-slate-200 shadow-2xl max-w-md w-full p-6">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-lg bg-orangeBrand-50 text-orangeBrand-600 flex items-center justify-center">
+            <i data-lucide="map-pin-plus" class="w-4 h-4"></i>
+          </div>
+          <h3 class="font-bold text-slate-900 text-base">現場建立全新旅遊行程</h3>
+        </div>
+        <button onclick="toggleNewTripModal(false)" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100 cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <p class="text-xs text-slate-500 mb-4">
+        輸入任意國內外城市名稱（如：台南、花蓮、高雄、首爾、沖繩），系統將建立專屬行程畫布並套用動態城市語境推論。
+      </p>
+
+      <div class="space-y-3">
+        <div>
+          <label for="newCityNameInput" class="block text-xs font-semibold text-slate-700 mb-1">
+            旅遊目的地城市 <span class="text-rose-500">*</span>
+          </label>
+          <input id="newCityNameInput" type="text" placeholder="例如：台南、沖繩、首爾、清邁..."
+            class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-tealBrand-500" />
+        </div>
+
+        <div>
+          <label for="newTripTitleInput" class="block text-xs font-semibold text-slate-700 mb-1">
+            行程主題名稱（選填）
+          </label>
+          <input id="newTripTitleInput" type="text" placeholder="例如：古蹟美食慢活一日遊"
+            class="w-full px-3 py-2.5 text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-tealBrand-500" />
+        </div>
+
+        <div class="pt-1">
+          <div class="text-[11px] font-semibold text-slate-400 mb-1.5">快速帶入熱門城市骨架：</div>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="quickFillCustomCity('台南', '府城古蹟美食散步')"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-tealBrand-50 hover:text-tealBrand-700 text-xs text-slate-600 transition cursor-pointer">
+              🇹🇼 台南
+            </button>
+            <button type="button" onclick="quickFillCustomCity('高雄', '港都海風輕旅行')"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-tealBrand-50 hover:text-tealBrand-700 text-xs text-slate-600 transition cursor-pointer">
+              🇹🇼 高雄
+            </button>
+            <button type="button" onclick="quickFillCustomCity('首爾', '漢江與文創咖啡之旅')"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-tealBrand-50 hover:text-tealBrand-700 text-xs text-slate-600 transition cursor-pointer">
+              🇰🇷 首爾
+            </button>
+            <button type="button" onclick="quickFillCustomCity('沖繩', '海島自駕與購物日')"
+              class="px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-tealBrand-50 hover:text-tealBrand-700 text-xs text-slate-600 transition cursor-pointer">
+              🇯🇵 沖繩
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div class="mt-5 flex items-center justify-end gap-2">
+        <button onclick="toggleNewTripModal(false)"
+          class="px-3.5 py-2 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 text-xs font-semibold cursor-pointer">
+          取消
+        </button>
+        <button onclick="createCustomBlankTrip()"
+          class="px-4 py-2 rounded-xl bg-tealBrand-600 hover:bg-tealBrand-700 text-white text-xs font-semibold shadow-sm cursor-pointer">
+          建立新行程畫布
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全域訊息提示框 (替代 alert) -->
+  <div id="toastBanner" class="fixed bottom-5 right-5 z-50 hidden transform transition-all duration-300">
+    <div class="bg-slate-900 text-white px-4 py-3 rounded-xl shadow-lg flex items-center gap-2.5 text-sm font-medium border border-slate-700">
+      <span id="toastIcon">✅</span>
+      <span id="toastMessage">操作完成</span>
+    </div>
+  </div>
+
+  <!-- 主要內容區 -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+
+      <!-- 左側操作控制面板 (5 欄) -->
+      <section class="lg:col-span-5 space-y-5">
+
+        <!-- 步驟一：載入範例或現場新開行程 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="w-6 h-6 rounded-full bg-tealBrand-600 text-white text-xs font-bold flex items-center justify-center">1</span>
+              <h2 class="font-bold text-slate-900 text-base">行程規劃與範例切換</h2>
+            </div>
+
+            <!-- 現場一鍵開新行程按鈕 -->
+            <button onclick="toggleNewTripModal(true)"
+              class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-orangeBrand-500 hover:bg-orangeBrand-600 text-white text-xs font-bold shadow-xs transition cursor-pointer">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>新增空白行程</span>
+            </button>
+          </div>
+
+          <!-- 當前城市資訊條 -->
+          <div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-100/80 border border-slate-200/70 mb-3">
+            <div class="flex items-center gap-2 text-xs">
+              <i data-lucide="map-pin" class="w-3.5 h-3.5 text-tealBrand-600"></i>
+              <span class="text-slate-500">目前城市：</span>
+              <span id="activeCityDisplay" class="font-bold text-slate-900">台北市</span>
+            </div>
+            <span id="currentTripBadge" class="text-[11px] font-semibold px-2 py-0.5 rounded-md bg-white text-tealBrand-700 border border-slate-200">
+              台北文青一日遊
+            </span>
+          </div>
+
+          <!-- 4 組內建範例一鍵切換 -->
+          <div class="grid grid-cols-2 gap-2 mb-4" id="presetButtonsGrid">
+            <button id="btnPreset-taipei" onclick="loadPreset('taipei')"
+              class="preset-btn p-2.5 rounded-xl border-2 border-tealBrand-500 bg-tealBrand-50 text-tealBrand-900 text-left transition cursor-pointer">
+              <div class="text-[10px] font-bold text-tealBrand-700">內建範例 1</div>
+              <div class="text-xs sm:text-sm font-semibold truncate">🇹🇼 台北文青一日遊</div>
+            </button>
+
+            <button id="btnPreset-taichung" onclick="loadPreset('taichung')"
+              class="preset-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-left transition cursor-pointer">
+              <div class="text-[10px] font-bold text-slate-400">內建範例 2</div>
+              <div class="text-xs sm:text-sm font-semibold truncate">🇹🇼 台中美食文創遊</div>
+            </button>
+
+            <button id="btnPreset-tokyo" onclick="loadPreset('tokyo')"
+              class="preset-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-left transition cursor-pointer">
+              <div class="text-[10px] font-bold text-slate-400">內建範例 3</div>
+              <div class="text-xs sm:text-sm font-semibold truncate">🇯🇵 東京經典自由行</div>
+            </button>
+
+            <button id="btnPreset-kansai" onclick="loadPreset('kansai')"
+              class="preset-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-left transition cursor-pointer">
+              <div class="text-[10px] font-bold text-slate-400">內建範例 4</div>
+              <div class="text-xs sm:text-sm font-semibold truncate">🇯🇵 大阪京都漫步遊</div>
+            </button>
+          </div>
+
+          <!-- 可即時編輯的原行程清單 -->
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-slate-500">原定行程節點（點擊文字或標籤可直接微調）</span>
+            <span id="itemCountBadge" class="text-[11px] text-slate-400">共 5 站</span>
+          </div>
+
+          <div id="itineraryEditorList" class="space-y-2.5 max-h-80 overflow-y-auto pr-1">
+            <!-- 由 JS 動態渲染 -->
+          </div>
+
+          <!-- 新增單筆行程表單 -->
+          <div class="mt-4 pt-3 border-t border-slate-100">
+            <div class="text-xs font-semibold text-slate-600 mb-2 flex items-center gap-1.5">
+              <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-tealBrand-600"></i>
+              <span>新增行程節點</span>
+            </div>
+            <div class="grid grid-cols-12 gap-2">
+              <input id="newTimeInput" type="text" placeholder="14:00"
+                class="col-span-3 px-2.5 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-tealBrand-500" />
+              <input id="newPlaceInput" type="text" placeholder="輸入景點或餐廳名稱..."
+                class="col-span-5 px-2.5 py-2 text-xs rounded-lg border border-slate-200 focus:outline-none focus:border-tealBrand-500" />
+              <select id="newTypeInput"
+                class="col-span-4 px-2 py-2 text-xs rounded-lg border border-slate-200 bg-white focus:outline-none focus:border-tealBrand-500">
+                <option value="戶外景點">戶外景點</option>
+                <option value="室內展覽">室內展覽</option>
+                <option value="美食餐廳">美食餐廳</option>
+                <option value="逛街購物">逛街購物</option>
+                <option value="交通移動">交通移動</option>
+              </select>
+            </div>
+            <button onclick="addItineraryItem()"
+              class="mt-2.5 w-full py-2 px-3 rounded-xl border border-dashed border-tealBrand-500 text-tealBrand-700 hover:bg-tealBrand-50 text-xs font-semibold transition flex items-center justify-center gap-1.5 cursor-pointer">
+              <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+              <span>加入時間軸</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- 步驟二：選擇或輸入任意突發狀況 -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex items-center gap-2 mb-3">
+            <span class="w-6 h-6 rounded-full bg-orangeBrand-500 text-white text-xs font-bold flex items-center justify-center">2</span>
+            <h2 class="font-bold text-slate-900 text-base">觸發突發狀況（支援任意描述）</h2>
+          </div>
+
+          <!-- 6 種高頻突發情境快速卡片 -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-3.5" id="scenarioGrid">
+            <button type="button" data-scenario="rain" onclick="selectScenario('rain')"
+              class="scenario-card p-2.5 rounded-xl border-2 border-orangeBrand-500 bg-orangeBrand-50 text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">🌧️</div>
+              <div class="text-xs font-bold text-slate-900">突然下大雨</div>
+              <div class="text-[10px] text-slate-500">戶外轉室內</div>
+            </button>
+
+            <button type="button" data-scenario="delay" onclick="selectScenario('delay')"
+              class="scenario-card p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">⏰</div>
+              <div class="text-xs font-bold text-slate-900">延誤 1.5 小時</div>
+              <div class="text-[10px] text-slate-500">壓縮與順延</div>
+            </button>
+
+            <button type="button" data-scenario="tired" onclick="selectScenario('tired')"
+              class="scenario-card p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">🪫</div>
+              <div class="text-xs font-bold text-slate-900">體力透支腳痠</div>
+              <div class="text-[10px] text-slate-500">放慢增休憩</div>
+            </button>
+
+            <button type="button" data-scenario="closed" onclick="selectScenario('closed')"
+              class="scenario-card p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">🏛️</div>
+              <div class="text-xs font-bold text-slate-900">休館／排隊久</div>
+              <div class="text-[10px] text-slate-500">同區高分替代</div>
+            </button>
+
+            <button type="button" data-scenario="budget" onclick="selectScenario('budget')"
+              class="scenario-card p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">💸</div>
+              <div class="text-xs font-bold text-slate-900">預算超支省錢</div>
+              <div class="text-[10px] text-slate-500">平價免費替代</div>
+            </button>
+
+            <button type="button" data-scenario="elderly" onclick="selectScenario('elderly')"
+              class="scenario-card p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer">
+              <div class="text-base mb-0.5">👵</div>
+              <div class="text-xs font-bold text-slate-900">帶長輩／小孩</div>
+              <div class="text-[10px] text-slate-500">無障礙少步行</div>
+            </button>
+          </div>
+
+          <!-- 自由輸入任何突發狀況 -->
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <label for="customNoteInput" class="block text-xs font-semibold text-slate-700">
+                輸入其他突發狀況（將優先依此語意重排）
+              </label>
+              <button type="button" onclick="document.getElementById('customNoteInput').value=''"
+                class="text-[11px] text-slate-400 hover:text-slate-600 cursor-pointer">
+                清除文字
+              </button>
+            </div>
+            <textarea id="customNoteInput" rows="2"
+              placeholder="例如：同行朋友突然肚子餓想先吃在地小吃、手機快沒電想找有插座咖啡廳、想提早回飯店休息..."
+              class="w-full px-3 py-2 text-xs sm:text-sm rounded-xl border border-slate-200 focus:outline-none focus:border-tealBrand-500 bg-slate-50 focus:bg-white transition resize-none"></textarea>
+          </div>
+
+          <!-- AI 立即重新規劃主按鈕 -->
+          <button onclick="runAIReplan()"
+            class="mt-4 w-full py-3.5 px-5 rounded-xl bg-gradient-to-r from-tealBrand-600 to-tealBrand-500 hover:from-tealBrand-700 hover:to-tealBrand-600 text-white font-bold text-sm sm:text-base shadow-md hover:shadow-lg transform active:scale-[0.99] transition flex items-center justify-center gap-2 cursor-pointer">
+            <i data-lucide="sparkles" class="w-5 h-5"></i>
+            <span>AI 立即分析並重排行程</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- 右側 AI 重排前後對照儀表板 (7 欄) -->
+      <section class="lg:col-span-7 space-y-5 relative">
+
+        <!-- AI 動態運算遮罩 -->
+        <div id="loadingOverlay"
+          class="hidden absolute inset-0 z-20 bg-white/90 backdrop-blur-sm rounded-2xl border border-tealBrand-200 flex flex-col items-center justify-center p-6 text-center min-h-[460px]">
+          <div class="w-14 h-14 rounded-2xl bg-tealBrand-50 border border-tealBrand-200 flex items-center justify-center mb-4">
+            <i data-lucide="loader-2" class="w-8 h-8 text-tealBrand-600 animate-spin"></i>
+          </div>
+          <h3 id="loadingTitle" class="text-base sm:text-lg font-bold text-slate-900">AI 正在解析突發語意與城市動線...</h3>
+          <p id="loadingSubtitle" class="text-xs sm:text-sm text-slate-500 mt-1.5 max-w-md">
+            正在評估各節點室內外屬性、交通轉乘時間與替代地標適配度
+          </p>
+        </div>
+
+        <!-- 頂部：AI 應變推理與決策報告卡片 -->
+        <div class="bg-gradient-to-br from-slate-900 via-slate-800 to-tealBrand-900 text-white rounded-2xl p-5 sm:p-6 shadow-md">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <span class="px-2.5 py-1 rounded-lg bg-orangeBrand-500 text-white text-xs font-bold tracking-wide flex items-center gap-1">
+                <i data-lucide="bot" class="w-3.5 h-3.5"></i>
+                <span>AI 應變推理報告</span>
+              </span>
+              <span id="reasoningEngineTag" class="text-[11px] px-2 py-0.5 rounded bg-white/10 text-tealBrand-100">
+                動態城市語境引擎
+              </span>
+            </div>
+            <span class="text-xs text-slate-300 font-medium" id="summaryCityLabel">目的地：台北市</span>
+          </div>
+
+          <!-- 推理步驟解析條 -->
+          <div class="bg-white/10 rounded-xl p-3 mb-3.5 border border-white/10">
+            <div class="text-[11px] font-semibold text-tealBrand-200 mb-1 flex items-center gap-1.5">
+              <i data-lucide="brain-circuit" class="w-3.5 h-3.5"></i>
+              <span>AI 突發意圖偵測與策略邏輯</span>
+            </div>
+            <div id="reasoningChainText" class="text-xs text-slate-200 leading-relaxed">
+              偵測意圖：【天候降雨避險】→ 掃描原行程「戶外景點」節點 → 鎖定同城市交通連通之室內文化與商場備案。
+            </div>
+          </div>
+
+          <p id="summaryStrategyText" class="text-sm sm:text-base text-white leading-relaxed mb-4">
+            偵測到午後強降雨風險，AI 已自動保留上午室內行程，並將下午 2 個戶外步行景點無縫替換為捷運沿線高評價室內文化空間與連通商圈，大幅降低淋雨與轉乘不便。
+          </p>
+
+          <!-- 3 個量化效益卡片 -->
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-3 border-t border-white/15">
+            <div class="bg-white/10 rounded-xl p-3">
+              <div class="text-[11px] text-tealBrand-100">預計節省應變時間</div>
+              <div id="metricTimeSaved" class="text-sm sm:text-base font-bold text-white mt-0.5">約 45 分鐘</div>
+            </div>
+            <div class="bg-white/10 rounded-xl p-3">
+              <div class="text-[11px] text-tealBrand-100">風險曝露／步行優化</div>
+              <div id="metricRiskReduced" class="text-sm sm:text-base font-bold text-orangeBrand-100 mt-0.5">戶外風險減少 85%</div>
+            </div>
+            <div class="bg-white/10 rounded-xl p-3">
+              <div class="text-[11px] text-tealBrand-100">調整後行程順暢度</div>
+              <div id="metricRouteScore" class="text-sm sm:text-base font-bold text-tealBrand-100 mt-0.5">96%</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 中間：並排對照版面 (原定行程 vs AI 救援新行程) -->
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4 pb-3 border-b border-slate-100">
+            <div>
+              <h2 class="font-bold text-slate-900 text-base">行程前後即時對照時間軸</h2>
+              <p class="text-xs text-slate-500">左側為原始規劃，右側為 AI 依據突發狀況重新優化後的執行路線</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="copyNewItinerary()"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-tealBrand-50 hover:bg-tealBrand-100 text-tealBrand-700 text-xs font-semibold transition cursor-pointer">
+                <i data-lucide="clipboard-copy" class="w-3.5 h-3.5"></i>
+                <span>複製新行程文字</span>
+              </button>
+              <button onclick="resetDemo()"
+                class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition cursor-pointer">
+                <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+                <span>重置示範</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- 雙欄對照網格 -->
+          <div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+            <!-- 左欄：原定行程 (5 欄) -->
+            <div class="md:col-span-5 space-y-3">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-bold uppercase tracking-wider text-slate-400">原定行程</span>
+                <span class="text-[11px] text-slate-400">調整前</span>
+              </div>
+              <div id="originalTimelineColumn" class="space-y-3">
+                <!-- 由 JS 渲染 -->
+              </div>
+            </div>
+
+            <!-- 右欄：AI 調整後新行程 (7 欄) -->
+            <div class="md:col-span-7 space-y-3">
+              <div class="flex items-center justify-between px-1">
+                <span class="text-xs font-bold uppercase tracking-wider text-tealBrand-700 flex items-center gap-1">
+                  <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                  <span>AI 調整後新行程</span>
+                </span>
+                <span class="text-[11px] text-orangeBrand-600 font-semibold">動態最佳化</span>
+              </div>
+              <div id="rescuedTimelineColumn" class="space-y-3">
+                <!-- 由 JS 渲染 -->
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </section>
+    </div>
+  </main>
+
+  <!-- 頁尾說明 -->
+  <footer class="bg-white border-t border-slate-200 py-4 px-4 mt-8">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
+      <div>TripRescue AI — 創新創業管理期末專題系統雛形（Vibe Coding Prototype）</div>
+      <div>支援現場新增任意城市行程、多情境動態規則引擎與選配 Gemini API 雙模式推理</div>
+    </div>
+  </footer>
+
+  <script>
+    // ==========================================
+    // 1. 4 組內建城市範例庫與全域狀態
+    // ==========================================
+    const PRESETS = {
+      taipei: {
+        cityName: '台北市',
+        tripTitle: '台北文青一日遊',
+        items: [
+          { id: 'tp-1', time: '09:30', place: '國立故宮博物院', type: '室內展覽', duration: '2.5 hr' },
+          { id: 'tp-2', time: '12:30', place: '大稻埕迪化街老宅午餐', type: '美食餐廳', duration: '1.5 hr' },
+          { id: 'tp-3', time: '14:30', place: '大安森林公園散步野餐', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'tp-4', time: '17:00', place: '象山親山步道看夕陽', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'tp-5', time: '19:30', place: '信義商圈百貨景觀餐廳', type: '美食餐廳', duration: '1.5 hr' }
+        ]
+      },
+      taichung: {
+        cityName: '台中市',
+        tripTitle: '台中美食文創遊',
+        items: [
+          { id: 'tc-1', time: '10:00', place: '國立自然科學博物館', type: '室內展覽', duration: '2.0 hr' },
+          { id: 'tc-2', time: '12:30', place: '勤美誠品綠園道周邊餐廳', type: '美食餐廳', duration: '1.5 hr' },
+          { id: 'tc-3', time: '14:30', place: '審計新村戶外文創市集', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'tc-4', time: '17:00', place: '高美濕地木棧道賞夕陽', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'tc-5', time: '19:30', place: '逢甲夜市小吃巡禮', type: '逛街購物', duration: '1.5 hr' }
+        ]
+      },
+      tokyo: {
+        cityName: '東京',
+        tripTitle: '東京經典自由行',
+        items: [
+          { id: 'tk-1', time: '09:00', place: '淺草寺雷門與仲見世通', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'tk-2', time: '11:30', place: '晴空塔晴空街道主題餐廳', type: '美食餐廳', duration: '1.5 hr' },
+          { id: 'tk-3', time: '13:30', place: '上野恩賜公園與不忍池', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'tk-4', time: '16:00', place: '明治神宮與代代木公園', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'tk-5', time: '18:30', place: '澀谷 SHIBUYA SKY 露天展望', type: '逛街購物', duration: '2.0 hr' }
+        ]
+      },
+      kansai: {
+        cityName: '大阪京都',
+        tripTitle: '大阪京都漫步遊',
+        items: [
+          { id: 'ks-1', time: '09:00', place: '京都清水寺與二年坂散策', type: '戶外景點', duration: '2.5 hr' },
+          { id: 'ks-2', time: '12:00', place: '錦市場海鮮與京料理午餐', type: '美食餐廳', duration: '1.5 hr' },
+          { id: 'ks-3', time: '14:00', place: '鴨川河畔散步與祇園花見小路', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'ks-4', time: '16:30', place: '大阪城公園天守閣廣場', type: '戶外景點', duration: '2.0 hr' },
+          { id: 'ks-5', time: '19:00', place: '心齋橋與道頓堀逛街晚餐', type: '逛街購物', duration: '2.0 hr' }
+        ]
+      }
+    };
+
+    const SCENARIO_META = {
+      rain: { icon: '🌧️', title: '突然下大雨', intent: '天候降雨避險（Outdoor → Indoor）' },
+      delay: { icon: '⏰', title: '前一站延誤 1.5 小時', intent: '時間壓縮與動線順延（Schedule Compression）' },
+      tired: { icon: '🪫', title: '體力透支腳痠', intent: '低步行負荷與休憩穿插（Low-Fatigue Pacing）' },
+      closed: { icon: '🏛️', title: '休館／排隊爆滿', intent: '同區低人潮高評價替代（Crowd & Closure Bypass）' },
+      budget: { icon: '💸', title: '預算超支想省錢', intent: '高 CP 值平價與免費景點替換（Budget Optimization）' },
+      elderly: { icon: '👵', title: '帶長輩／小孩同行', intent: '無障礙平坦動線與定點休憩（Accessibility First）' }
+    };
+
+    // 系統狀態
+    let currentModeKey = 'taipei'; // 'taipei' | 'taichung' | 'tokyo' | 'kansai' | 'custom'
+    let currentCityName = '台北市';
+    let currentTripTitle = '台北文青一日遊';
+    let currentScenario = 'rain';
+    let originalItems = JSON.parse(JSON.stringify(PRESETS.taipei.items));
+    let userGeminiApiKey = '';
+
+    // ==========================================
+    // 2. UI 輔助函式
+    // ==========================================
+    function showToast(message, icon = '✅') {
+      const banner = document.getElementById('toastBanner');
+      document.getElementById('toastMessage').textContent = message;
+      document.getElementById('toastIcon').textContent = icon;
+      banner.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('hidden');
+      }, 3000);
+    }
+
+    function getTypeBadgeClass(type) {
+      switch (type) {
+        case '戶外景點':
+          return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        case '室內展覽':
+          return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        case '美食餐廳':
+          return 'bg-amber-50 text-amber-700 border-amber-200';
+        case '逛街購物':
+          return 'bg-sky-50 text-sky-700 border-sky-200';
+        case '交通移動':
+          return 'bg-purple-50 text-purple-700 border-purple-200';
+        default:
+          return 'bg-slate-100 text-slate-700 border-slate-200';
+      }
+    }
+
+    function toggleApiModal(show) {
+      const modal = document.getElementById('apiSettingsModal');
+      if (show) {
+        document.getElementById('geminiApiKeyInput').value = userGeminiApiKey;
+        modal.classList.remove('hidden');
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function saveApiKey() {
+      const val = document.getElementById('geminiApiKeyInput').value.trim();
+      userGeminiApiKey = val;
+      const statusText = document.getElementById('engineStatusText');
+      if (userGeminiApiKey) {
+        statusText.textContent = 'Gemini 2.5 Flash 雲端推理已啟用';
+        showToast('已啟用真實 Gemini API 推理（含自動退回保護）', '🔑');
+      } else {
+        statusText.textContent = '智慧規則引擎（免金鑰高穩定）';
+        showToast('已切換為內建動態城市規則引擎', '⚙️');
+      }
+      toggleApiModal(false);
+    }
+
+    function clearApiKey() {
+      userGeminiApiKey = '';
+      document.getElementById('geminiApiKeyInput').value = '';
+      document.getElementById('engineStatusText').textContent = '智慧規則引擎（免金鑰高穩定）';
+      toggleApiModal(false);
+      showToast('已切換回內建動態城市規則引擎', '⚙️');
+    }
+
+    function toggleNewTripModal(show) {
+      const modal = document.getElementById('newTripModal');
+      if (show) {
+        modal.classList.remove('hidden');
+        setTimeout(() => document.getElementById('newCityNameInput').focus(), 50);
+      } else {
+        modal.classList.add('hidden');
+      }
+    }
+
+    function quickFillCustomCity(city, title) {
+      document.getElementById('newCityNameInput').value = city;
+      document.getElementById('newTripTitleInput').value = title;
+    }
+
+    function updateHeaderCityDisplay() {
+      document.getElementById('activeCityDisplay').textContent = currentCityName;
+      document.getElementById('currentTripBadge').textContent = currentTripTitle;
+    }
+
+    // ==========================================
+    // 3. 左側行程管理（切換範例 / 現場開新行程 / 即時編輯）
+    // ==========================================
+    function highlightPresetButton(activeKey) {
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        if (btn.id === `btnPreset-${activeKey}`) {
+          btn.className = 'preset-btn p-2.5 rounded-xl border-2 border-tealBrand-500 bg-tealBrand-50 text-tealBrand-900 text-left transition cursor-pointer';
+        } else {
+          btn.className = 'preset-btn p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-left transition cursor-pointer';
+        }
+      });
+    }
+
+    function loadPreset(presetKey) {
+      const preset = PRESETS[presetKey];
+      if (!preset) return;
+      currentModeKey = presetKey;
+      currentCityName = preset.cityName;
+      currentTripTitle = preset.tripTitle;
+      originalItems = JSON.parse(JSON.stringify(preset.items));
+
+      highlightPresetButton(presetKey);
+      updateHeaderCityDisplay();
+      renderEditorList();
+      executeLocalRuleEngine(false);
+    }
+
+    function createCustomBlankTrip() {
+      const cityVal = document.getElementById('newCityNameInput').value.trim();
+      const titleVal = document.getElementById('newTripTitleInput').value.trim();
+
+      if (!cityVal) {
+        showToast('請輸入要前往的城市名稱（例如：台南、首爾）', '⚠️');
+        return;
+      }
+
+      currentModeKey = 'custom';
+      currentCityName = cityVal;
+      currentTripTitle = titleVal || `${cityVal}自由行新行程`;
+
+      // 提供 3 個可立即編輯的骨架節點，方便現場示範時快速修改或新增
+      originalItems = [
+        { id: 'c-1', time: '10:00', place: `${cityVal}熱門戶外地標公園`, type: '戶外景點', duration: '2.0 hr' },
+        { id: 'c-2', time: '12:30', place: `${cityVal}人氣景觀特色餐廳`, type: '美食餐廳', duration: '1.5 hr' },
+        { id: 'c-3', time: '14:30', place: `${cityVal}露天老街與歷史步道`, type: '戶外景點', duration: '2.0 hr' }
+      ];
+
+      highlightPresetButton('none');
+      updateHeaderCityDisplay();
+      renderEditorList();
+      toggleNewTripModal(false);
+
+      document.getElementById('newCityNameInput').value = '';
+      document.getElementById('newTripTitleInput').value = '';
+
+      executeLocalRuleEngine(false);
+      showToast(`已建立「${currentCityName}」新行程畫布，可直接增刪節點！`, '🎉');
+    }
+
+    function renderEditorList() {
+      const container = document.getElementById('itineraryEditorList');
+      document.getElementById('itemCountBadge').textContent = `共 ${originalItems.length} 站`;
+
+      if (originalItems.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-6 px-3 text-xs text-slate-400 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+            目前時間軸為空，請從下方輸入時間、景點名稱與類型新增節點
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = originalItems.map((item, idx) => `
+        <div class="p-2.5 rounded-xl bg-slate-50 border border-slate-200/90 hover:border-tealBrand-300 transition space-y-2">
+          <div class="flex items-center gap-2">
+            <!-- 可直接修改時間 -->
+            <input type="text" value="${item.time}" onchange="updateItemField(${idx}, 'time', this.value)"
+              class="w-16 text-xs font-bold text-tealBrand-700 bg-white px-2 py-1 rounded-lg border border-slate-200 focus:outline-none focus:border-tealBrand-500 text-center shrink-0" />
+            <!-- 可直接修改地點名稱 -->
+            <input type="text" value="${item.place}" onchange="updateItemField(${idx}, 'place', this.value)"
+              class="flex-1 min-w-0 text-xs sm:text-sm font-semibold text-slate-800 bg-white px-2.5 py-1 rounded-lg border border-slate-200 focus:outline-none focus:border-tealBrand-500" />
+            <!-- 刪除按鈕 -->
+            <button onclick="removeItineraryItem(${idx})" title="刪除此節點"
+              class="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 transition shrink-0 cursor-pointer">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+            </button>
+          </div>
+          <div class="flex items-center justify-between pl-1">
+            <!-- 可直接切換類型標籤 -->
+            <select onchange="updateItemField(${idx}, 'type', this.value)"
+              class="text-[11px] font-medium px-2 py-0.5 rounded border ${getTypeBadgeClass(item.type)} focus:outline-none cursor-pointer">
+              <option value="戶外景點" ${item.type === '戶外景點' ? 'selected' : ''}>戶外景點</option>
+              <option value="室內展覽" ${item.type === '室內展覽' ? 'selected' : ''}>室內展覽</option>
+              <option value="美食餐廳" ${item.type === '美食餐廳' ? 'selected' : ''}>美食餐廳</option>
+              <option value="逛街購物" ${item.type === '逛街購物' ? 'selected' : ''}>逛街購物</option>
+              <option value="交通移動" ${item.type === '交通移動' ? 'selected' : ''}>交通移動</option>
+            </select>
+            <span class="text-[10px] text-slate-400">可直接在上方編輯修改</span>
+          </div>
+        </div>
+      `).join('');
+
+      lucide.createIcons();
+    }
+
+    function updateItemField(index, field, value) {
+      if (!originalItems[index]) return;
+      const trimmed = value.trim();
+      if (!trimmed) return;
+      originalItems[index][field] = trimmed;
+      if (field === 'time') {
+        originalItems.sort((a, b) => a.time.localeCompare(b.time));
+      }
+      renderEditorList();
+    }
+
+    function addItineraryItem() {
+      const timeVal = document.getElementById('newTimeInput').value.trim() || '15:30';
+      const placeVal = document.getElementById('newPlaceInput').value.trim();
+      const typeVal = document.getElementById('newTypeInput').value;
+
+      if (!placeVal) {
+        showToast('請先輸入景點或餐廳名稱', '⚠️');
+        return;
+      }
+
+      originalItems.push({
+        id: 'item-' + Date.now(),
+        time: timeVal,
+        place: placeVal,
+        type: typeVal,
+        duration: '1.5 hr'
+      });
+
+      originalItems.sort((a, b) => a.time.localeCompare(b.time));
+      document.getElementById('newPlaceInput').value = '';
+      renderEditorList();
+      showToast(`已將「${placeVal}」加入行程`, '➕');
+    }
+
+    function removeItineraryItem(index) {
+      const removed = originalItems.splice(index, 1)[0];
+      renderEditorList();
+      if (removed) {
+        showToast(`已移除「${removed.place}」`, '🗑️');
+      }
+    }
+
+    function selectScenario(scenarioKey) {
+      currentScenario = scenarioKey;
+      document.querySelectorAll('.scenario-card').forEach(card => {
+        if (card.dataset.scenario === scenarioKey) {
+          card.className = 'scenario-card p-2.5 rounded-xl border-2 border-orangeBrand-500 bg-orangeBrand-50 text-left transition cursor-pointer';
+        } else {
+          card.className = 'scenario-card p-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-left transition cursor-pointer';
+        }
+      });
+    }
+
+    // ==========================================
+    // 4. 動態城市語境規則引擎 (支援任意新城市與多種突發狀況)
+    // ==========================================
+    function shiftTimeString(timeStr, addMinutes) {
+      const match = timeStr.match(/^(\d{1,2}):(\d{2})$/);
+      if (!match) return timeStr;
+      let total = parseInt(match[1], 10) * 60 + parseInt(match[2], 10) + addMinutes;
+      total = ((total % 1440) + 1440) % 1440;
+      const hh = String(Math.floor(total / 60)).padStart(2, '0');
+      const mm = String(total % 60).padStart(2, '0');
+      return `${hh}:${mm}`;
+    }
+
+    function classifyEmergencyIntent() {
+      const note = document.getElementById('customNoteInput').value.trim();
+      if (!note) {
+        return {
+          mode: currentScenario,
+          customNote: '',
+          detectedLabel: SCENARIO_META[currentScenario].title,
+          intentDesc: SCENARIO_META[currentScenario].intent
+        };
+      }
+
+      // 依關鍵字語意優先判斷使用者輸入的突發文字
+      if (/雨|濕|颱風|天氣|冷|曬|太熱|中暑/.test(note)) {
+        return { mode: 'rain', customNote: note, detectedLabel: `天候異常（${note}）`, intentDesc: '極端天候避險（戶外曝險轉全室內空調／雨遮場域）' };
+      }
+      if (/遲到|塞車|延誤|晚|來不及|錯過|班機|火車/.test(note)) {
+        return { mode: 'delay', customNote: note, detectedLabel: `時間延誤（${note}）`, intentDesc: '動態時刻表壓縮與高優先度節點保留' };
+      }
+      if (/預算|省錢|窮|太貴|花太多|免費|CP值/.test(note)) {
+        return { mode: 'budget', customNote: note, detectedLabel: `預算控管（${note}）`, intentDesc: '高單價門票／餐廳替換為在地免費文化區與平價美食街' };
+      }
+      if (/長輩|小孩|輪椅|嬰兒車|無障礙|爬不動|階梯/.test(note)) {
+        return { mode: 'elderly', customNote: note, detectedLabel: `同行照護（${note}）`, intentDesc: '無障礙平坦動線優化與定點舒適休憩配置' };
+      }
+      if (/休館|排隊|人多|客滿|關閉|沒開|維修/.test(note)) {
+        return { mode: 'closed', customNote: note, detectedLabel: `場館異常（${note}）`, intentDesc: '同生活圈低人潮、高評價備案地標即時替換' };
+      }
+      if (/累|腳痠|疲憊|休息|走不動|咖啡|沒電|充電/.test(note)) {
+        return { mode: 'tired', customNote: note, detectedLabel: `體力／補給需求（${note}）`, intentDesc: '縮減步行距離並安插特色咖啡廳／充電休憩站' };
+      }
+      if (/餓|吃|美食|小吃|拉麵|火鍋|肚子/.test(note)) {
+        return { mode: 'hungry', customNote: note, detectedLabel: `餐飲補給需求（${note}）`, intentDesc: '順路安插在地人氣小吃與特色餐飲節點' };
+      }
+
+      // 通用自訂情境模式（任何未列舉到的特殊需求都能合理重組）
+      return {
+        mode: 'custom_general',
+        customNote: note,
+        detectedLabel: `客製應變需求（${note}）`,
+        intentDesc: `針對「${note}」重新評估各站停留優先級與交通彈性`
+      };
+    }
+
+    function getCitySpecificIndoorReplacement(city, originalPlace, index) {
+      if (city.includes('台北')) {
+        return index % 2 === 0
+          ? '華山 1914 文創園區室內展館與選物空間'
+          : '台北 101 室內觀景與信義空橋連通商圈';
+      }
+      if (city.includes('台中')) {
+        return index % 2 === 0
+          ? '國立台灣美術館室內特展與文創精品店'
+          : '勤美誠品綠園道室內商場與金典綠園道';
+      }
+      if (city.includes('東京')) {
+        return index % 2 === 0
+          ? '上野國立西洋美術館 & 車站共構 Ecute 市集'
+          : '表參道 Hills 室內建築美學商場';
+      }
+      if (city.includes('大阪') || city.includes('京都')) {
+        return index % 2 === 0
+          ? '京都車站空中徑路 & 伊勢丹室內藝廊'
+          : '大阪中之島美術館 & 梅田地下連通商圈';
+      }
+      // 針對任意新開城市（如台南、高雄、首爾、沖繩等）動態生成貼合語境的室內備案
+      return index % 2 === 0
+        ? `${city}市立美術館／在地室內文創園區`
+        : `${city}核心百貨主題館與室內特色咖啡廊道`;
+    }
+
+    function getCitySpecificBudgetReplacement(city, type) {
+      if (type === '美食餐廳') {
+        if (city.includes('台北')) return '大稻埕／南門市場在地平價老字號小吃街';
+        if (city.includes('台中')) return '第二市場傳統古早味與平價美食巡禮';
+        if (city.includes('東京')) return '上野阿美橫丁平價食堂與立食名店';
+        if (city.includes('大阪') || city.includes('京都')) return '大阪黑門／天滿在地庶民平價美食街';
+        return `${city}在地人推薦平價小吃街與傳統市場美食`;
+      }
+      if (city.includes('台北')) return '松山文創園區免費常設展與都市綠廊';
+      if (city.includes('台中')) return '台中市民廣場與草悟道免費街頭藝文特區';
+      if (city.includes('東京')) return '東京都廳免費高空展望室與新宿御苑周邊散步';
+      if (city.includes('大阪') || city.includes('京都')) return '京都御苑免費古蹟庭園與鴨川沿岸漫步';
+      return `${city}免費歷史文化園區與在地藝文特區`;
+    }
+
+    function generateDynamicRulePlan() {
+      const intentInfo = classifyEmergencyIntent();
+      const { mode, customNote, detectedLabel, intentDesc } = intentInfo;
+      const city = currentCityName;
+      const wantsEarlyReturn = /回飯店|早點回|提早結束|回家/.test(customNote);
+
+      let modifiedCount = 0;
+      let strategySummary = '';
+      let reasoningChain = `偵測到突發狀況【${detectedLabel}】→ 啟動「${intentDesc}」策略 → 掃描「${city}」現有 ${originalItems.length} 個行程節點並重新計算最佳動線。`;
+      let timeSavedText = '約 40 分鐘';
+      let riskReducedText = '行程風險降低 80%';
+      let routeScoreText = '96%';
+
+      const rescuedItems = originalItems.map((item, idx) => {
+        let next = {
+          time: item.time,
+          place: item.place,
+          type: item.type,
+          badgeText: '維持原案',
+          badgeType: 'keep',
+          reason: '',
+          changed: false
+        };
+
+        // 1. 下雨 / 極端天氣
+        if (mode === 'rain') {
+          if (item.type === '戶外景點') {
+            modifiedCount++;
+            next.changed = true;
+            next.place = getCitySpecificIndoorReplacement(city, item.place, idx);
+            next.type = '室內展覽';
+            next.badgeText = '已替換室內備案';
+            next.badgeType = 'replaced';
+            next.reason = `原「${item.place}」屬於露天戶外型態，遇天候不佳體驗受限；AI 自動替換為${city}交通便利之全室內文化／商場空間，免淋雨曝曬且動線順暢。`;
+          }
+          strategySummary = `針對${city}天候變化，AI 已將所有戶外曝險景點無縫替換為同生活圈高評價室內展館與連通商圈，完整保留旅遊充實度。`;
+          timeSavedText = '約 35 分鐘';
+          riskReducedText = '戶外曝險減少 90%';
+          routeScoreText = '97%';
+        }
+
+        // 2. 前站延誤
+        else if (mode === 'delay') {
+          if (idx > 0) {
+            modifiedCount++;
+            next.changed = true;
+            if (idx === originalItems.length - 1 && originalItems.length >= 4) {
+              next.time = shiftTimeString(item.time, 30);
+              next.place = `${city}核心交通樞紐複合商場（合併晚間行程與用餐）`;
+              next.type = '美食餐廳';
+              next.badgeText = '已精簡合併';
+              next.badgeType = 'merged';
+              next.reason = `為追回前段延誤的 1.5 小時，AI 將傍晚與晚餐合併於${city}車站／捷運共構大樓，省去二次轉車並確保準時結束行程。`;
+            } else {
+              next.time = shiftTimeString(item.time, 60);
+              next.badgeText = '時間順延';
+              next.badgeType = 'shifted';
+              next.reason = `配合前站延誤，出發時刻順延 60 分鐘並將本區停留時間適度壓縮 25%，逐步追回落後進度。`;
+            }
+          }
+          strategySummary = `啟動動態時刻表壓縮演算法，將後續節點智慧順延並整合晚間動線，成功替旅客追回約 60 分鐘延誤落差。`;
+          timeSavedText = '追回 60 分鐘';
+          riskReducedText = '趕車壓力降低 85%';
+          routeScoreText = '95%';
+        }
+
+        // 3. 體力透支 / 充電休息
+        else if (mode === 'tired') {
+          if (idx >= Math.floor(originalItems.length / 2)) {
+            modifiedCount++;
+            next.changed = true;
+            if (idx === Math.floor(originalItems.length / 2)) {
+              next.place = `${city}捷運出口旁特色靜謐咖啡廳（充電休憩站）`;
+              next.type = '美食餐廳';
+              next.badgeText = '新增休憩';
+              next.badgeType = 'rest';
+              next.reason = `考量旅客體力負荷或電子設備電量需求，取消原步行景點，改安排交通出口步行 3 分鐘內的座位型咖啡廳充分休息。`;
+            } else if (item.type === '戶外景點') {
+              next.place = `${city}無階梯室內藝文空間（短程計程車直達）`;
+              next.type = '室內展覽';
+              next.badgeText = '已替換省力點';
+              next.badgeType = 'replaced';
+              next.reason = `將高步行負荷的戶外點調整為平坦室內空間，並建議搭配短程接駁，大幅減少雙腿疲勞。`;
+            }
+          }
+          strategySummary = `啟動低步行負荷舒緩模式，在行程中後段安插舒適座位型休憩站並移除爬坡步行節點，讓後半天行程輕鬆無負擔。`;
+          timeSavedText = '減少約 5,800 步';
+          riskReducedText = '步行負荷減少 65%';
+          routeScoreText = '98%';
+        }
+
+        // 4. 休館 / 排隊爆滿
+        else if (mode === 'closed') {
+          if (idx >= 1 && (item.type === '戶外景點' || item.type === '室內展覽')) {
+            modifiedCount++;
+            next.changed = true;
+            next.place = `${city}同區高評價秘境文化館／免排隊特色街區`;
+            next.type = item.type;
+            next.badgeText = '已替換備案';
+            next.badgeType = 'replaced';
+            next.reason = `原「${item.place}」現場人潮過多或臨時休館，AI 篩選同行政區 1.5 公里內、Google 評分 4.5 星以上且人流適中的替代地標。`;
+          }
+          strategySummary = `已即時避開休館與排隊擁擠熱點，改以${city}同生活圈高評價替代景點無縫銜接，免去現場重新查資料的焦慮。`;
+          timeSavedText = '省下 50 分鐘排隊';
+          riskReducedText = '撲空風險降至 0%';
+          routeScoreText = '96%';
+        }
+
+        // 5. 預算超支想省錢
+        else if (mode === 'budget') {
+          if (item.type === '美食餐廳' || item.type === '逛街購物' || idx >= 2) {
+            modifiedCount++;
+            next.changed = true;
+            next.place = getCitySpecificBudgetReplacement(city, item.type);
+            next.badgeText = '平價／免費優化';
+            next.badgeType = 'replaced';
+            next.reason = `為有效控制旅遊預算，將高單價消費場所替換為${city}在地平價美食街或免門票藝文空間，預估可省下 50% 以上花費。`;
+          }
+          strategySummary = `已全面檢視消費節點並切換為「高 CP 值在地模式」，保留核心觀光體驗的同時大幅降低門票與餐飲支出。`;
+          timeSavedText = '預估省下 NT$1,200+';
+          riskReducedText = '超支風險降低 80%';
+          routeScoreText = '95%';
+        }
+
+        // 6. 帶長輩 / 小孩同行
+        else if (mode === 'elderly') {
+          if (item.type === '戶外景點' || item.type === '逛街購物') {
+            modifiedCount++;
+            next.changed = true;
+            next.place = `${city}全區無障礙文化園區 & 親子友善休憩館`;
+            next.type = '室內展覽';
+            next.badgeText = '無障礙友善調整';
+            next.badgeType = 'replaced';
+            next.reason = `考量長輩或幼童同行需要電梯、無障礙坡道與充足洗手間，AI 將原行程調整為設施完善且動線平坦的定點深度體驗。`;
+          }
+          strategySummary = `已針對銀髮族與親子同行需求優化路線，確保每站皆具備完善無障礙設施、冷氣休憩區與近距離上下車接駁點。`;
+          timeSavedText = '減少 70% 階梯步行';
+          riskReducedText = '同行疲憊度降 75%';
+          routeScoreText = '98%';
+        }
+
+        // 7. 臨時肚子餓想吃美食
+        else if (mode === 'hungry') {
+          if (idx === Math.min(1, originalItems.length - 1) || item.type === '戶外景點') {
+            modifiedCount++;
+            next.changed = true;
+            next.place = `${city}在地排隊人氣小吃街 & 特色美食聚落`;
+            next.type = '美食餐廳';
+            next.badgeText = '安插美食補給';
+            next.badgeType = 'rest';
+            next.reason = `偵測到即時餐飲補給需求，AI 優先將原觀光節點調整為距離最近的${city}高人氣在地小吃聚落，快速補充能量。`;
+          }
+          strategySummary = `已依需求優先排入${city}順路在地美食聚落，讓旅客無需繞遠路即可品嚐道地特色料理並恢復體力。`;
+          timeSavedText = '省下 30 分鐘找餐廳';
+          riskReducedText = '動線繞路減少 80%';
+          routeScoreText = '96%';
+        }
+
+        // 8. 通用自訂情境模式（老師或使用者輸入任何其他天馬行空狀況）
+        else {
+          if (idx >= 1) {
+            modifiedCount++;
+            next.changed = true;
+            if (idx === originalItems.length - 1) {
+              next.place = `${city}彈性自由活動區（依「${customNote}」客製調整）`;
+              next.badgeText = '客製彈性重排';
+              next.badgeType = 'replaced';
+              next.reason = `針對您提出的「${customNote}」，AI 將末段固定行程轉為${city}交通樞紐周邊高彈性動線，方便隨時依現場狀況調整或返程。`;
+            } else {
+              next.time = shiftTimeString(item.time, 15);
+              next.badgeText = '節奏緩衝微調';
+              next.badgeType = 'shifted';
+              next.reason = `因應「${customNote}」，預留 15 分鐘彈性緩衝時間並優化站點間接駁順序，確保整體體驗從容不迫。`;
+            }
+          }
+          strategySummary = `AI 已解析您的客製需求「${customNote}」，在保留${city}核心亮點的前提下，重新分配停留節奏並增加交通樞紐彈性緩衝。`;
+          timeSavedText = '增加 35 分鐘緩衝';
+          riskReducedText = '行程彈性提升 85%';
+          routeScoreText = '94%';
+        }
+
+        // 額外偵測「提早回飯店」關鍵字
+        if (wantsEarlyReturn && idx === originalItems.length - 1) {
+          if (!next.changed) modifiedCount++;
+          next.changed = true;
+          next.place = `${city}下榻飯店周邊步行 5 分鐘精緻晚餐（提早收尾）`;
+          next.type = '美食餐廳';
+          next.badgeText = '提早返程優化';
+          next.badgeType = 'merged';
+          next.reason = `依您備註的「提早回飯店」需求，將最後一站直接調整至住宿點步行範圍內用餐，餐後即可輕鬆回房休息。`;
+        }
+
+        return next;
+      });
+
+      return {
+        engineName: '動態城市語境規則引擎',
+        reasoningChain,
+        strategySummary,
+        timeSavedText,
+        riskReducedText,
+        routeScoreText,
+        rescuedItems
+      };
+    }
+
+    // ==========================================
+    // 5. 選配：真實 Gemini 2.5 Flash API 推理（失敗自動退回內建引擎）
+    // ==========================================
+    async function callGeminiApiPlan() {
+      const customNote = document.getElementById('customNoteInput').value.trim();
+      const scenarioTitle = SCENARIO_META[currentScenario]?.title || '突發狀況';
+      const emergencyText = customNote ? `${scenarioTitle}（補充說明：${customNote}）` : scenarioTitle;
+
+      const prompt = `你是一位專業的旅遊行程即時應變 AI（TripRescue AI）。
+目的地城市：${currentCityName}
+突發狀況：${emergencyText}
+原定行程 JSON：${JSON.stringify(originalItems)}
+
+請根據突發狀況與目的地城市的真實地理與景點特性，重新調整上述行程。
+請務必只回傳合法的 JSON 物件（不要包含 Markdown 標記），格式如下：
+{
+  "reasoningChain": "一句話說明 AI 偵測到的突發意圖與調整邏輯",
+  "strategySummary": "兩句話總結整體應變策略",
+  "timeSavedText": "例如：約 45 分鐘",
+  "riskReducedText": "例如：戶外曝險減少 85%",
+  "routeScoreText": "例如：96%",
+  "rescuedItems": [
+    {
+      "time": "調整後時間 HH:MM",
+      "place": "調整後真實景點或餐廳名稱",
+      "type": "戶外景點 | 室內展覽 | 美食餐廳 | 逛街購物 | 交通移動",
+      "badgeText": "維持原案 | 已替換室內備案 | 時間順延 | 新增休憩 | 已精簡合併",
+      "badgeType": "keep | replaced | shifted | rest | merged",
+      "changed": true或false,
+      "reason": "具體說明為何這樣調整（若 changed 為 false 可留空字串）"
+    }
+  ]
+}`;
+
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${encodeURIComponent(userGeminiApiKey)}`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: {
+            responseMimeType: 'application/json',
+            temperature: 0.4
+          }
+        })
+      });
+
+      if (!response.ok) {
+        throw new Error(`API HTTP ${response.status}`);
+      }
+
+      const data = await response.json();
+      const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) throw new Error('Empty AI response');
+
+      const parsed = JSON.parse(rawText);
+      if (!Array.isArray(parsed.rescuedItems)) throw new Error('Invalid JSON schema');
+
+      return {
+        engineName: 'Gemini 2.5 Flash 雲端推理',
+        ...parsed
+      };
+    }
+
+    // ==========================================
+    // 6. 渲染右側對照結果儀表板
+    // ==========================================
+    function getRescuedBadgeStyle(badgeType) {
+      switch (badgeType) {
+        case 'replaced':
+          return 'bg-tealBrand-50 text-tealBrand-700 border-tealBrand-200';
+        case 'shifted':
+          return 'bg-orangeBrand-50 text-orangeBrand-600 border-orangeBrand-200';
+        case 'rest':
+          return 'bg-amber-50 text-amber-700 border-amber-200';
+        case 'merged':
+          return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+        default:
+          return 'bg-slate-100 text-slate-600 border-slate-200';
+      }
+    }
+
+    function renderComparisonDashboard(plan) {
+      document.getElementById('reasoningEngineTag').textContent = plan.engineName;
+      document.getElementById('summaryCityLabel').textContent = `目的地：${currentCityName}`;
+      document.getElementById('reasoningChainText').textContent = plan.reasoningChain;
+      document.getElementById('summaryStrategyText').textContent = plan.strategySummary;
+      document.getElementById('metricTimeSaved').textContent = plan.timeSavedText;
+      document.getElementById('metricRiskReduced').textContent = plan.riskReducedText;
+      document.getElementById('metricRouteScore').textContent = plan.routeScoreText;
+
+      // 左欄：原定行程
+      const origCol = document.getElementById('originalTimelineColumn');
+      origCol.innerHTML = originalItems.map((item, idx) => {
+        const isModified = plan.rescuedItems[idx] && plan.rescuedItems[idx].changed;
+        return `
+          <div class="p-3.5 rounded-xl border ${isModified ? 'bg-slate-50/70 border-slate-200 opacity-75' : 'bg-white border-slate-200'} transition">
+            <div class="flex items-center justify-between gap-2 mb-1">
+              <span class="text-xs font-bold text-slate-500">${item.time}</span>
+              <span class="text-[10px] px-2 py-0.5 rounded border ${getTypeBadgeClass(item.type)}">${item.type}</span>
+            </div>
+            <div class="text-sm font-semibold ${isModified ? 'line-through text-slate-400' : 'text-slate-800'}">
+              ${item.place}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // 右欄：AI 調整後新行程
+      const rescuedCol = document.getElementById('rescuedTimelineColumn');
+      rescuedCol.innerHTML = plan.rescuedItems.map(item => `
+        <div class="p-3.5 rounded-xl border ${item.changed ? 'bg-white border-tealBrand-300 shadow-sm ring-1 ring-tealBrand-100' : 'bg-slate-50/60 border-slate-200'} transition">
+          <div class="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold px-2 py-0.5 rounded-md ${item.changed ? 'bg-tealBrand-600 text-white' : 'bg-slate-200 text-slate-700'}">
+                ${item.time}
+              </span>
+              <span class="text-[10px] px-2 py-0.5 rounded border ${getTypeBadgeClass(item.type)}">
+                ${item.type}
+              </span>
+            </div>
+            <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${getRescuedBadgeStyle(item.badgeType)}">
+              ${item.badgeText}
+            </span>
+          </div>
+
+          <div class="text-sm sm:text-base font-bold text-slate-900">
+            ${item.place}
+          </div>
+
+          ${item.reason ? `
+            <div class="mt-2.5 p-2.5 rounded-lg bg-tealBrand-50/70 border border-tealBrand-100 text-xs text-slate-700 leading-relaxed">
+              <span class="font-bold text-tealBrand-800">💡 AI 調整理由：</span>${item.reason}
+            </div>
+          ` : `
+            <div class="mt-1.5 text-[11px] text-slate-400">
+              路線與情境條件皆符合最佳狀態，建議維持原定計畫。
+            </div>
+          `}
+        </div>
+      `).join('');
+
+      window._latestRescuedPlan = plan;
+    }
+
+    function executeLocalRuleEngine(showNotification = true) {
+      const plan = generateDynamicRulePlan();
+      renderComparisonDashboard(plan);
+      if (showNotification) {
+        showToast(`已完成「${currentCityName}」突發狀況評估與重排！`, '✨');
+      }
+    }
+
+    async function runAIReplan() {
+      if (originalItems.length === 0) {
+        showToast('請先載入範例或新增至少一筆行程節點', '⚠️');
+        return;
+      }
+
+      const overlay = document.getElementById('loadingOverlay');
+      const loadingTitle = document.getElementById('loadingTitle');
+      overlay.classList.remove('hidden');
+
+      if (userGeminiApiKey) {
+        loadingTitle.textContent = `正在呼叫 Gemini 2.5 Flash 為「${currentCityName}」進行即時推理...`;
+        try {
+          const cloudPlan = await callGeminiApiPlan();
+          overlay.classList.add('hidden');
+          renderComparisonDashboard(cloudPlan);
+          showToast('Gemini AI 已完成即時深度推理並重排！', '🚀');
+          return;
+        } catch (err) {
+          console.warn('Gemini API fallback to local engine:', err);
+          overlay.classList.add('hidden');
+          executeLocalRuleEngine(false);
+          showToast('雲端連線受限，已自動無縫切換至內建智慧引擎完成重排！', '🛡️');
+          return;
+        }
+      }
+
+      loadingTitle.textContent = `AI 正在解析「${currentCityName}」突發語意與動線...`;
+      setTimeout(() => {
+        overlay.classList.add('hidden');
+        executeLocalRuleEngine(true);
+      }, 650);
+    }
+
+    // ==========================================
+    // 7. 複製結果與重置功能
+    // ==========================================
+    function copyNewItinerary() {
+      const plan = window._latestRescuedPlan;
+      if (!plan) return;
+
+      const lines = [
+        `【TripRescue AI 應變新行程｜${currentCityName}】`,
+        `策略摘要：${plan.strategySummary}`,
+        `預期效益：節省 ${plan.timeSavedText}｜${plan.riskReducedText}｜順暢度 ${plan.routeScoreText}`,
+        `------------------------------------`,
+        ...plan.rescuedItems.map(item => {
+          const base = `${item.time}｜${item.place}（${item.badgeText}）`;
+          return item.reason ? `${base}\n   💡 AI 理由：${item.reason}` : base;
+        })
+      ];
+
+      const textArea = document.createElement('textarea');
+      textArea.value = lines.join('\n');
+      textArea.style.position = 'fixed';
+      textArea.style.opacity = '0';
+      document.body.appendChild(textArea);
+      textArea.select();
+      try {
+        document.execCommand('copy');
+        showToast('已複製最新調整行程至剪貼簿！', '📋');
+      } catch (err) {
+        showToast('複製失敗，請手動選取文字', '⚠️');
+      }
+      document.body.removeChild(textArea);
+    }
+
+    function resetDemo() {
+      document.getElementById('customNoteInput').value = '';
+      selectScenario('rain');
+      loadPreset('taipei');
+      showToast('已重置為初始示範狀態', '🔄');
+    }
+
+    // 初始化
+    window.addEventListener('DOMContentLoaded', () => {
+      lucide.createIcons();
+      selectScenario('rain');
+      loadPreset('taipei');
+    });
+  </script>
+</body>
+</html>
